@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.1 - 2026-12-01
+
+- Add embeddable interactive SVG alert map endpoint (/map)
+
 ## 2026.11.1 - 2026-11-23
 
 - JAAM Provider: Migrate to `data_service_v1` handshake and UUID client ID⁠
