@@ -375,7 +375,10 @@ def http_get_alert_map_ui() -> object:
     html_content = template_path.read_text(encoding="utf-8")
     mapping_json = json.dumps(config.EXTENDED_MAPPING_MATRIX, ensure_ascii=False)
     # Inject mapping matrix directly into the HTML template
-    return html_content.replace("__MAPPING_MATRIX__", mapping_json)
+    return (
+        html_content.replace("__MAPPING_MATRIX__", mapping_json)
+        .replace("__MAP_SVG_FILE__", config.YAML_MAP_PICTURE)
+    )
 
 
 @route("/static/<filename:path>")
