@@ -122,7 +122,9 @@ state_cache = {
 cache_ready_event = threading.Event()
 
 # --- CONFIGURATION FILE PATH CONSTANT ---
-YAML_CONFIG_PATH = "/config/addons_config/alert_map_proxy/map.yaml"
+YAML_CONFIG_PATH = "/config/addons_config/alert_map_proxy/"
+YAML_MAP_FILE = "map.yaml"
+YAML_MAP_PICTURE = "ukraine.svg"
 
 # --- LOGGING CONFIGURATION ---
 ENV_LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
