@@ -23,6 +23,7 @@
 - **Smart Dashboard Protection:** Cleverly filters out duplicate data or temporary transmission errors, ensuring your smart home indicators never freeze or flicker.
 - **Intelligent Regional Links:** Automatically understands when a minor local threat affects an entire region or province, keeping your family accurately informed.
 - **Self-Healing Connection:** Automatically wipes old data during network disconnections so your system never shows ghost or outdated warnings.
+- **Embeddable Interactive Map:** Includes a built-in, responsive SVG alert map (`/map`) ready to embed directly into Home Assistant Lovelace dashboards.
 
 ## Configuration Parameters
 
@@ -147,7 +148,22 @@ Depending on whether the `timeout` parameter is active or omitted, the endpoint 
 
 **Sample Request:** `GET /states/map?timeout=5`
 
-### 8. Proxy Connection Pulse & Watchdog Health
+### 8. Embeddable Interactive SVG Alert Map
+
+- **Link:** `GET /map` or `GET /map?timeout=15&bg=transparent`
+- **Custom Map Override (Optional):** You can place a custom `ukraine.svg` file in `/config/addons_config/alert_map_proxy/ukraine.svg` to override the built-in vector map without modifying the container.
+- **What it does:** Serves a lightweight, self-contained interactive vector map of Ukraine (`100vw × 100vh`) designed for embedding into `Home Assistant` dashboards (`Webpage` / `iframe` card) or standalone browser windows.
+- **How it works:**
+  - Automatically scales to fit any container or `iframe` aspect ratio without scrollbars.
+  - Polls the proxy state endpoint (`GET /`) every 5 seconds (pausing automatically when the tab or dashboard is hidden) and updates only changed regions.
+  - Highlights active red/yellow air alerts and fresh tactical threats (explosions, ballistic missiles, cruise missiles, KABs, and UAVs) with interactive hover tooltips showing region names, alert status, active threats, and timestamps.
+- **Optional Query Parameters:**
+  - `timeout`: Sliding threat freshness window in minutes (default: `15`; set to `0` to display siren statuses only).
+  - `bg`: Custom CSS background color for the viewport (e.g., `transparent` to blend seamlessly with Lovelace cards).
+
+**Sample Request:** `GET /map?timeout=5&bg=transparent`
+
+### 9. Proxy Connection Pulse & Watchdog Health
 
 - **Link:** `GET /health`
 - **What it does:** Returns the operational health status of the connection pipeline between your proxy server and the remote telemetry provider. It exposes a reactive connection pulse, allowing Home Assistant to monitor connection quality and alert you instantly if the data stream drops.
