@@ -163,6 +163,10 @@ Depending on whether the `timeout` parameter is active or omitted, the endpoint 
 
 **Sample Request:** `GET /map?timeout=5&bg=transparent`
 
+> [!TIP]
+> HA webpage [card](https://github.com/lovelylain/ha-addon-iframe-card) with addon ingress support.
+
+
 ### 9. Proxy Connection Pulse & Watchdog Health
 
 - **Link:** `GET /health`
