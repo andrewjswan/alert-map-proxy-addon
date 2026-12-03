@@ -424,7 +424,12 @@
 
           let info = resolveVisualState(latestStates[provName]);
           // Fallback to parent oblast state if city/raion state is inactive while oblast is active
-          if (!info.cls && oblastName && oblastName !== provName && latestStates[oblastName]) {
+          if (
+            !info.cls &&
+            oblastName &&
+            oblastName !== provName &&
+            latestStates[oblastName]
+          ) {
             const oblastInfo = resolveVisualState(latestStates[oblastName]);
             if (oblastInfo.cls) {
               info = oblastInfo;
