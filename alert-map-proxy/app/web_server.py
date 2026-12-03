@@ -30,7 +30,7 @@ def _wait_for_cache() -> str or None:
 
 @route("/")
 def http_get_map_state() -> object:
-    """Retrieve full application state cache metrics layer."""
+    """Return the complete cached state tree as JSON."""
     response.content_type = "application/json; charset=UTF-8"
 
     # Block and wait until the cache is fully ready

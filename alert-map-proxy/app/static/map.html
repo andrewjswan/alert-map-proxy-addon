@@ -364,7 +364,7 @@
             }
           }
 
-          // 2. Second pass: override with specific raion/city states if present in matrix
+          // 2. Second pass: override with specific raion/city states if they have an active alert/threat
           for (const [id, el] of raionElements.entries()) {
             const provName = idToProvince.get(id);
             if (!provName || !states[provName]) continue;
@@ -376,7 +376,10 @@
               String(mappedIds[0]) === id
             ) {
               const { cls } = resolveVisualState(states[provName]);
-              applyStateToElement(el, id, cls);
+              // Do not overwrite an active oblast alert with an empty/inactive city state
+              if (cls || !appliedClasses.get(id)) {
+                applyStateToElement(el, id, cls);
+              }
             }
           }
 
@@ -417,8 +420,16 @@
             idToProvince.get(id) ||
             idToProvince.get(oblastId) ||
             `Регіон #${id}`;
-          const state = latestStates[provName];
-          const info = resolveVisualState(state);
+          const oblastName = oblastId ? idToProvince.get(oblastId) : null;
+
+          let info = resolveVisualState(latestStates[provName]);
+          // Fallback to parent oblast state if city/raion state is inactive while oblast is active
+          if (!info.cls && oblastName && oblastName !== provName && latestStates[oblastName]) {
+            const oblastInfo = resolveVisualState(latestStates[oblastName]);
+            if (oblastInfo.cls) {
+              info = oblastInfo;
+            }
+          }
 
           ttTitle.textContent = provName;
           ttStatus.textContent = info.statusText;
