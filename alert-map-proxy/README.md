@@ -151,7 +151,9 @@ Depending on whether the `timeout` parameter is active or omitted, the endpoint 
 ### 8. Embeddable Interactive SVG Alert Map
 
 - **Link:** `GET /map` or `GET /map?timeout=15&bg=transparent`
-- **Custom Map Override (Optional):** You can place a custom `ukraine.svg` file in `/config/addons_config/alert_map_proxy/ukraine.svg` to override the built-in vector map without modifying the container.
+- **Custom Overrides (Optional):** You can override built-in map assets without modifying the container by placing custom files in `/config/addons_config/alert_map_proxy/`:
+  - `ukraine.svg` — custom vector map geometry.
+  - `colors.css` — custom CSS color variables (`:root` palette for regions, alerts, threats, and tooltips).
 - **What it does:** Serves a lightweight, self-contained interactive vector map of Ukraine (`100vw × 100vh`) designed for embedding into `Home Assistant` dashboards (`Webpage` / `iframe` card) or standalone browser windows.
 - **How it works:**
   - Automatically scales to fit any container or `iframe` aspect ratio without scrollbars.
