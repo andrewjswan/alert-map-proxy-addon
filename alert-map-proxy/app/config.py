@@ -125,6 +125,7 @@ cache_ready_event = threading.Event()
 YAML_CONFIG_PATH = "/config/addons_config/alert_map_proxy/"
 YAML_MAP_FILE = "map.yaml"
 YAML_MAP_PICTURE = "ukraine.svg"
+YAML_MAP_COLORS = "colors.css"
 
 # --- LOGGING CONFIGURATION ---
 ENV_LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
