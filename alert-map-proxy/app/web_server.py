@@ -380,11 +380,14 @@ def http_get_alert_map_ui() -> object:
 
 @route("/static/<filename:path>")
 def http_get_static_asset(filename: str) -> object:
-    """Serve static assets with custom /config override support for the map SVG."""
-    if filename == config.YAML_MAP_PICTURE:
-        custom_svg_dir = Path(config.YAML_CONFIG_PATH)
-        if (custom_svg_dir / config.YAML_MAP_PICTURE).exists():
-            return static_file(config.YAML_MAP_PICTURE, root=str(custom_svg_dir))
+    """Serve static assets with custom /config override support for map SVG and colors CSS."""
+    custom_dir = Path(config.YAML_CONFIG_PATH)
+
+    if filename == config.YAML_MAP_PICTURE and (custom_dir / config.YAML_MAP_PICTURE).exists():
+        return static_file(config.YAML_MAP_PICTURE, root=str(custom_dir))
+
+    if filename == config.YAML_MAP_COLORS and (custom_dir / config.YAML_MAP_COLORS).exists():
+        return static_file(config.YAML_MAP_COLORS, root=str(custom_dir))
 
     static_dir = Path(__file__).parent / "static"
     return static_file(filename, root=str(static_dir))
