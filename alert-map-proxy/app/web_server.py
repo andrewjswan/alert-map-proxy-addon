@@ -9,7 +9,7 @@ from pathlib import Path
 
 import config
 import yaml
-from bottle import request, response, route, run, sys
+from bottle import request, response, route, run, static_file, sys
 
 # Initialize module-level logger
 LOGGER = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ def _wait_for_cache() -> str or None:
 
 @route("/")
 def http_get_map_state() -> object:
-    """Retrieve full application state cache metrics layer."""
+    """Return the complete cached state tree as JSON."""
     response.content_type = "application/json; charset=UTF-8"
 
     # Block and wait until the cache is fully ready
@@ -300,7 +300,7 @@ def http_get_custom_yaml_mapped_states() -> object:  # noqa: C901, PLR0912
     kyiv_now = datetime.now(config.CURRENT_TZ)
 
     # Verify if the map.yaml configuration file exists
-    yaml_path = Path(config.YAML_CONFIG_PATH)
+    yaml_path = Path(config.YAML_CONFIG_PATH) / config.YAML_MAP_FILE
     if not yaml_path.exists():
         return json.dumps({"status": -1, "error": "Configuration file not found"}, ensure_ascii=False)
 
@@ -361,6 +361,36 @@ def http_get_custom_yaml_mapped_states() -> object:  # noqa: C901, PLR0912
 
     # Return flat raw integer-mapped layout JSON stream response
     return json.dumps(flat_custom_status, ensure_ascii=False)
+
+
+@route("/map")
+def http_get_alert_map_ui() -> object:
+    """Serve the embeddable interactive SVG alert map page."""
+    response.content_type = "text/html; charset=UTF-8"
+    template_path = Path(__file__).parent / "static" / "map.html"
+    if not template_path.exists():
+        response.status = 404
+        return "Map template not found"
+
+    html_content = template_path.read_text(encoding="utf-8")
+    mapping_json = json.dumps(config.EXTENDED_MAPPING_MATRIX, ensure_ascii=False)
+    # Inject mapping matrix directly into the HTML template
+    return html_content.replace("__MAPPING_MATRIX__", mapping_json).replace("__MAP_SVG_FILE__", config.YAML_MAP_PICTURE)
+
+
+@route("/static/<filename:path>")
+def http_get_static_asset(filename: str) -> object:
+    """Serve static assets with custom /config override support for map SVG and colors CSS."""
+    custom_dir = Path(config.YAML_CONFIG_PATH)
+
+    if filename == config.YAML_MAP_PICTURE and (custom_dir / config.YAML_MAP_PICTURE).exists():
+        return static_file(config.YAML_MAP_PICTURE, root=str(custom_dir))
+
+    if filename == config.YAML_MAP_COLORS and (custom_dir / config.YAML_MAP_COLORS).exists():
+        return static_file(config.YAML_MAP_COLORS, root=str(custom_dir))
+
+    static_dir = Path(__file__).parent / "static"
+    return static_file(filename, root=str(static_dir))
 
 
 @route("/health")
