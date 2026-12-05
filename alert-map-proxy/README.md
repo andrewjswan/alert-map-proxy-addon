@@ -169,6 +169,17 @@ Depending on whether the `timeout` parameter is active or omitted, the endpoint 
 > [!TIP]
 > HA webpage [card](https://github.com/lovelylain/ha-addon-iframe-card) with addon ingress support.
 
+#### Customizing City-to-Oblast Links in `ukraine.svg`
+
+Each polygon `<g class="raion">` in `ukraine.svg` uses two attributes to control how alerts are inherited:
+- `data-id`: Unique region or city ID matching the backend state matrix (e.g., `31` for Kyiv city, `155` for Dnipro city).
+- `data-oblast`: Parent oblast ID from which the region inherits an active alert if its own status is inactive.
+
+By default, **Kyiv (`data-id="31"`)** is detached from Kyiv Oblast (`data-oblast="31"` instead of `14`), while other regional centers inherit alerts from their surrounding oblasts so they do not appear as inactive "holes" during oblast-wide sirens.
+
+- **To detach a city/raion from its oblast** (so it only lights up on its own alerts): change its `data-oblast` attribute to match its own `data-id` (or remove `data-oblast`).
+- **To link a city/raion to its oblast** (so it inherits oblast-wide alerts when idle): set its `data-oblast` to the parent oblast's `data-id`.
+
 ### 9. Proxy Connection Pulse & Watchdog Health
 
 - **Link:** `GET /health`
