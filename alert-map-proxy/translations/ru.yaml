@@ -3,6 +3,10 @@ configuration:
     name: Провайдер
     description: Источник данных
 
+  default_view:
+    name: Отображение по умолчанию
+    description: Отображение на главной странице (JSON или MAP)
+
   use_aggregation:
     name: Агрегация
     description: Перебрать все идентификаторы в блоке области

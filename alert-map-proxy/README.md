@@ -23,6 +23,7 @@
 - **Smart Dashboard Protection:** Cleverly filters out duplicate data or temporary transmission errors, ensuring your smart home indicators never freeze or flicker.
 - **Intelligent Regional Links:** Automatically understands when a minor local threat affects an entire region or province, keeping your family accurately informed.
 - **Self-Healing Connection:** Automatically wipes old data during network disconnections so your system never shows ghost or outdated warnings.
+- **Embeddable Interactive Map:** Includes a built-in, responsive SVG alert map (`/map`) ready to embed directly into Home Assistant Lovelace dashboards.
 
 ## Configuration Parameters
 
@@ -30,7 +31,8 @@ The proxy server behavior can be adjusted using standard environment variables o
 
 | Variable / Parameter | Type   | Required | Description                                                                       |
 | :------------------- | :----- | :------- | :-------------------------------------------------------------------------------- |
-| `provider`           | `list` | **Yes**  | Data provider (`JAAM`, `NEPTUN`, `REST`).                                         |
+| `provider`           | `list` | **Yes**  | Data provider (`JAAM`, `NEPTUN`, `REST`). Defaults to `NEPTUN`.                   |
+| `default_view`       | `list` | No       | Default content served at root `GET /` (`JSON` or `MAP`). Defaults to `JSON`.     |
 | `alert_url`          | `str`  | No       | Alternative endpoint for streaming data.                                          |
 | `use_aggregation`    | `bool` | No       | Enables regional bottom-up data cascading. Defaults to `True`.                    |
 | `log_level`          | `list` | No       | Active logging filtering layer (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). |
@@ -48,8 +50,8 @@ Once running, the server provides web links (endpoints) that you can easily plug
 
 ### 1. Complete System View
 
-- **Link:** `GET /`
-- **What it does:** Provides a full overview of the current status for all cities and regions.
+- **Link:** `GET /states` (or `GET /` when `default_view` is set to `JSON`)
+- **What it does:** Provides a full JSON overview of the current status for all cities and regions.
 
 ### 2. Simple Numeric Status Tracker
 
@@ -147,7 +149,39 @@ Depending on whether the `timeout` parameter is active or omitted, the endpoint 
 
 **Sample Request:** `GET /states/map?timeout=5`
 
-### 8. Proxy Connection Pulse & Watchdog Health
+### 8. Embeddable Interactive SVG Alert Map
+
+- **Link:** `GET /map` or `GET /map?timeout=15&bg=transparent`
+- **Custom Overrides (Optional):** You can override built-in map assets without modifying the container by placing custom files in `/config/addons_config/alert_map_proxy/`:
+  - `ukraine.svg` — custom vector map geometry.
+  - `colors.css` — custom CSS color variables (`:root` palette for regions, alerts, threats, and tooltips).
+- **What it does:** Serves a lightweight, self-contained interactive vector map of Ukraine (`100vw × 100vh`) designed for embedding into `Home Assistant` dashboards (`Webpage` / `iframe` card) or standalone browser windows.
+- **How it works:**
+  - Automatically scales to fit any container or `iframe` aspect ratio without scrollbars.
+  - Polls the proxy state endpoint (`GET /`) every 5 seconds (pausing automatically when the tab or dashboard is hidden) and updates only changed regions.
+  - Highlights active red/yellow air alerts and fresh tactical threats (explosions, ballistic missiles, cruise missiles, KABs, and UAVs) with interactive hover tooltips showing region names, alert status, active threats, and timestamps.
+- **Optional Query Parameters:**
+  - `timeout`: Sliding threat freshness window in minutes (default: `15`; set to `0` to display siren statuses only).
+  - `bg`: Custom CSS background color for the viewport (e.g., `transparent` to blend seamlessly with Lovelace cards).
+
+**Sample Request:** `GET /map?timeout=5&bg=transparent`
+
+> [!TIP]
+> HA webpage [card](https://github.com/lovelylain/ha-addon-iframe-card) with addon ingress support.
+
+#### Customizing City-to-Oblast Links in `ukraine.svg`
+
+Each polygon `<g class="raion">` in `ukraine.svg` uses two attributes to control how alerts are inherited:
+
+- `data-id`: Unique region or city ID matching the backend state matrix (e.g., `31` for Kyiv city, `155` for Dnipro city).
+- `data-oblast`: Parent oblast ID from which the region inherits an active alert if its own status is inactive.
+
+By default, **Kyiv (`data-id="31"`)** is detached from Kyiv Oblast (`data-oblast="31"` instead of `14`), while other regional centers inherit alerts from their surrounding oblasts so they do not appear as inactive "holes" during oblast-wide sirens.
+
+- **To detach a city/raion from its oblast** (so it only lights up on its own alerts): change its `data-oblast` attribute to match its own `data-id` (or remove `data-oblast`).
+- **To link a city/raion to its oblast** (so it inherits oblast-wide alerts when idle): set its `data-oblast` to the parent oblast's `data-id`.
+
+### 9. Proxy Connection Pulse & Watchdog Health
 
 - **Link:** `GET /health`
 - **What it does:** Returns the operational health status of the connection pipeline between your proxy server and the remote telemetry provider. It exposes a reactive connection pulse, allowing Home Assistant to monitor connection quality and alert you instantly if the data stream drops.

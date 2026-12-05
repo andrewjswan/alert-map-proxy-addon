@@ -3,6 +3,10 @@ configuration:
     name: Провайдер
     description: Джерело даних
 
+  default_view:
+    name: Відображення за замовчуванням
+    description: Відображення на головній сторінці (JSON або MAP)
+
   use_aggregation:
     name: Агрегація
     description: Аналіз всіх ідентифікаторів у блоці провінції

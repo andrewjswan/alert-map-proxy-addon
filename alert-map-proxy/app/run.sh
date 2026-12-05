@@ -15,6 +15,10 @@ if bashio::config.has_value 'provider'; then
   export PROXY_PROVIDER=$(bashio::config 'provider')
   bashio::log.blue "  Provider: ${PROXY_PROVIDER}"
 fi
+if bashio::config.has_value 'default_view'; then
+  export PROXY_DEFAULT_VIEW=$(bashio::config 'default_view')
+  bashio::log.blue "  Default view: ${PROXY_DEFAULT_VIEW}"
+fi
 if bashio::config.has_value 'alert_url'; then
   export PROXY_ALERT_URL=$(bashio::config 'alert_url')
   bashio::log.blue "  URL: ${PROXY_ALERT_URL}"
@@ -26,7 +30,6 @@ fi
 if bashio::config.has_value 'log_level'; then
   export LOG_LEVEL=$(bashio::config 'log_level')
 fi
-
 bashio::log.blue "-----------------------------------------------------------"
 
 bashio::log.info "$(bashio::app.name) Started."

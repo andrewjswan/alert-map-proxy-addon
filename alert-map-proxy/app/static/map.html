@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Мапа тривог</title>
+    <link rel="stylesheet" href="./static/colors.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-color);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        color: var(--text-main);
+        user-select: none;
+      }
+
+      #map-container {
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px;
+      }
+
+      #map-container svg {
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        max-height: 100%;
+        display: block;
+      }
+
+      /* Base raion styles */
+      #raions .raion path {
+        fill: var(--region-default);
+        stroke: var(--region-border);
+        stroke-width: 0.22;
+        stroke-linejoin: round;
+        transition:
+          fill 0.25s ease,
+          opacity 0.25s ease;
+        cursor: pointer;
+      }
+
+      #raions .raion:hover path {
+        filter: brightness(1.22);
+      }
+
+      /* Oblast outlines overlay */
+      #oblasts,
+      #oblasts .oblast path {
+        fill: none;
+        stroke: var(--oblast-border);
+        stroke-width: 0.55;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+
+      /* Alert & Threat states */
+      #raions .raion.state-red path {
+        fill: var(--alert-red);
+      }
+      #raions .raion.state-yellow path {
+        fill: var(--alert-yellow);
+      }
+      #raions .raion.state-uav path {
+        fill: var(--threat-uav);
+      }
+      #raions .raion.state-kab path {
+        fill: var(--threat-kab);
+      }
+      #raions .raion.state-missile path {
+        fill: var(--threat-missile);
+      }
+      #raions .raion.state-ballistic path {
+        fill: var(--threat-ballistic);
+      }
+
+      #raions .raion.state-explosion path {
+        fill: var(--threat-explosion);
+        animation: pulse-explosion 1.4s infinite alternate;
+      }
+
+      @keyframes pulse-explosion {
+        from {
+          filter: brightness(1);
+        }
+        to {
+          filter: brightness(1.45);
+        }
+      }
+
+      /* Status indicator dot */
+      #status-badge {
+        position: fixed;
+        bottom: 8px;
+        left: 10px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--text-muted);
+        background: var(--badge-bg);
+        padding: 3px 8px;
+        border-radius: 10px;
+        pointer-events: none;
+      }
+
+      #status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--dot-idle);
+      }
+
+      #status-dot.online {
+        background: var(--dot-online);
+      }
+      #status-dot.error {
+        background: var(--dot-error);
+      }
+
+      /* Floating tooltip */
+      #tooltip {
+        position: fixed;
+        z-index: 100;
+        display: none;
+        background: var(--tooltip-bg);
+        border: 1px solid var(--tooltip-border);
+        border-radius: 6px;
+        padding: 7px 10px;
+        font-size: 12px;
+        line-height: 1.4;
+        pointer-events: none;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        max-width: 240px;
+      }
+
+      #tooltip .tt-title {
+        font-weight: 600;
+        margin-bottom: 2px;
+      }
+      #tooltip .tt-status {
+        color: var(--text-muted);
+        font-size: 11px;
+      }
+      #tooltip .tt-threats {
+        color: var(--tooltip-threats);
+        font-size: 11px;
+        margin-top: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map-container"></div>
+    <div id="status-badge">
+      <span id="status-dot"></span>
+      <span id="status-text">Завантаження...</span>
+    </div>
+    <div id="tooltip">
+      <div class="tt-title" id="tt-title"></div>
+      <div class="tt-status" id="tt-status"></div>
+      <div class="tt-threats" id="tt-threats"></div>
+    </div>
+
+    <script>
+      // Injected from backend config.EXTENDED_MAPPING_MATRIX
+      const MAPPING_MATRIX = __MAPPING_MATRIX__;
+      const MAP_SVG_FILE = "__MAP_SVG_FILE__";
+
+      const THREAT_LABELS = {
+        explosions: "Вибухи",
+        ballistic: "Балістика",
+        missiles: "Ракетна небезпека",
+        kabs: "Загроза КАБ",
+        drones: "Загроза БПЛА",
+        recon: "Розвідувальний БПЛА",
+        artillery: "Артобстріл",
+        urban: "Вуличні бої",
+        chemical: "Хімічна загроза",
+        nuclear: "Радіаційна загроза",
+      };
+
+      // Parse URL parameters (?timeout=15&bg=transparent)
+      const params = new URLSearchParams(window.location.search);
+      const timeoutParam = params.get("timeout");
+      const THREAT_TIMEOUT_MIN =
+        timeoutParam !== null ? parseInt(timeoutParam, 10) : 15;
+      const customBg = params.get("bg");
+      if (customBg) {
+        document.documentElement.style.setProperty("--bg-color", customBg);
+      }
+
+      // Build reverse lookup: svgRegionId -> provinceName
+      const idToProvince = new Map();
+      for (const [provinceName, ids] of Object.entries(MAPPING_MATRIX)) {
+        if (!Array.isArray(ids)) continue;
+        ids.forEach((id, idx) => {
+          // Primary ID (index 0) takes precedence over secondary/parent IDs
+          if (idx === 0 || !idToProvince.has(String(id))) {
+            idToProvince.set(String(id), provinceName);
+          }
+        });
+      }
+
+      // Cache DOM nodes for fast diff updates
+      const raionElements = new Map(); // id -> <g class="raion">
+      const oblastRaions = new Map(); // oblastId -> [<g class="raion">, ...]
+      const appliedClasses = new Map(); // id -> current state class string
+      let latestStates = {};
+
+      const POLL_INTERVAL_MS = 5000;
+      let pollTimer = null;
+
+      async function initMap() {
+        const container = document.getElementById("map-container");
+        try {
+          const res = await fetch(`./static/${MAP_SVG_FILE}`);
+          if (!res.ok) throw new Error("SVG load failed");
+          const svgText = await res.text();
+          container.innerHTML = svgText;
+
+          const svgEl = container.querySelector("svg");
+          if (svgEl) {
+            svgEl.setAttribute("preserveAspectRatio", "xMidYMid meet");
+            svgEl.removeAttribute("width");
+            svgEl.removeAttribute("height");
+          }
+
+          // Index all raion groups
+          container.querySelectorAll("#raions .raion").forEach((el) => {
+            const id = el.getAttribute("data-id");
+            const oblastId = el.getAttribute("data-oblast");
+            if (id) {
+              raionElements.set(id, el);
+            }
+            if (oblastId) {
+              if (!oblastRaions.has(oblastId)) oblastRaions.set(oblastId, []);
+              oblastRaions.get(oblastId).push(el);
+            }
+          });
+
+          setupTooltip(container);
+          await fetchAndRender();
+          startPolling();
+        } catch (err) {
+          setConnectionStatus("error", "Помилка завантаження мапи");
+        }
+      }
+
+      function resolveVisualState(regionData) {
+        if (!regionData)
+          return { cls: "", statusText: "Без тривоги", threatsText: "" };
+
+        const alerts = regionData.alerts || {};
+        const threats = regionData.threats || {};
+        const isEnabled = Boolean(alerts.enabled);
+        const isYellow = Boolean(alerts.yellow);
+
+        // Check threat freshness within THREAT_TIMEOUT_MIN
+        let activeThreats = [];
+        let threatsFresh = false;
+        if (THREAT_TIMEOUT_MIN > 0 && threats.updated) {
+          const updatedMs = Date.parse(threats.updated);
+          if (!Number.isNaN(updatedMs)) {
+            const ageMin = (Date.now() - updatedMs) / 60000;
+            if (ageMin <= THREAT_TIMEOUT_MIN) {
+              threatsFresh = true;
+            }
+          }
+        }
+
+        if (threatsFresh) {
+          for (const [key, label] of Object.entries(THREAT_LABELS)) {
+            if (threats[key]) activeThreats.push(label);
+          }
+        }
+
+        // Priority class resolution
+        let cls = "";
+        if (threatsFresh && threats.explosions) {
+          cls = "state-explosion";
+        } else if (threatsFresh && threats.ballistic) {
+          cls = "state-ballistic";
+        } else if (threatsFresh && threats.missiles) {
+          cls = "state-missile";
+        } else if (threatsFresh && threats.kabs) {
+          cls = "state-kab";
+        } else if (threatsFresh && (threats.drones || threats.recon)) {
+          cls = "state-uav";
+        } else if (isEnabled) {
+          cls = isYellow ? "state-yellow" : "state-red";
+        }
+
+        let statusText = "Без тривоги";
+        if (isEnabled) {
+          statusText = isYellow ? "Жовта тривога" : "Повітряна тривога";
+        }
+        if (alerts.updated) {
+          const dt = new Date(alerts.updated);
+          if (!Number.isNaN(dt.getTime())) {
+            statusText += ` (${dt.toLocaleTimeString("uk-UA", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })})`;
+          }
+        }
+
+        return {
+          cls,
+          statusText,
+          threatsText: activeThreats.length ? activeThreats.join(", ") : "",
+        };
+      }
+
+      function applyStateToElement(el, id, cls) {
+        if (appliedClasses.get(id) === cls) return;
+        el.className.baseVal = cls ? `raion ${cls}` : "raion";
+        appliedClasses.set(id, cls);
+      }
+
+      async function fetchAndRender() {
+        try {
+          const res = await fetch("./states");
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const payload = await res.json();
+          const states = payload.states || {};
+          latestStates = states;
+
+          // 1. First pass: apply oblast-wide statuses to all child raions
+          for (const [oblastId, elements] of oblastRaions.entries()) {
+            const provName = idToProvince.get(oblastId);
+            const state = provName ? states[provName] : null;
+            const { cls } = resolveVisualState(state);
+            for (const el of elements) {
+              const rId = el.getAttribute("data-id");
+              applyStateToElement(el, rId, cls);
+            }
+          }
+
+          // 2. Second pass: override with specific raion/city states if they have an active alert/threat
+          for (const [id, el] of raionElements.entries()) {
+            const provName = idToProvince.get(id);
+            if (!provName || !states[provName]) continue;
+            const mappedIds = MAPPING_MATRIX[provName];
+            // Only override if this ID is the primary ID (index 0) for that province entry
+            if (
+              Array.isArray(mappedIds) &&
+              mappedIds.length > 0 &&
+              String(mappedIds[0]) === id
+            ) {
+              const { cls } = resolveVisualState(states[provName]);
+              // Do not overwrite an active oblast alert with an empty/inactive city state
+              if (cls || !appliedClasses.get(id)) {
+                applyStateToElement(el, id, cls);
+              }
+            }
+          }
+
+          const nowStr = new Date().toLocaleTimeString("uk-UA", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          });
+          setConnectionStatus("online", `${nowStr}`);
+        } catch (err) {
+          setConnectionStatus("error", "Немає зв'язку з сервером");
+        }
+      }
+
+      function setConnectionStatus(type, text) {
+        const dot = document.getElementById("status-dot");
+        const label = document.getElementById("status-text");
+        dot.className = type;
+        label.textContent = text;
+      }
+
+      function setupTooltip(container) {
+        const tooltip = document.getElementById("tooltip");
+        const ttTitle = document.getElementById("tt-title");
+        const ttStatus = document.getElementById("tt-status");
+        const ttThreats = document.getElementById("tt-threats");
+
+        container.addEventListener("mousemove", (e) => {
+          const raionEl = e.target.closest(".raion");
+          if (!raionEl) {
+            tooltip.style.display = "none";
+            return;
+          }
+
+          const id = raionEl.getAttribute("data-id");
+          const oblastId = raionEl.getAttribute("data-oblast");
+          const provName =
+            idToProvince.get(id) ||
+            idToProvince.get(oblastId) ||
+            `Регіон #${id}`;
+          const oblastName = oblastId ? idToProvince.get(oblastId) : null;
+
+          let info = resolveVisualState(latestStates[provName]);
+          // Fallback to parent oblast state if city/raion state is inactive while oblast is active
+          if (
+            !info.cls &&
+            oblastName &&
+            oblastName !== provName &&
+            latestStates[oblastName]
+          ) {
+            const oblastInfo = resolveVisualState(latestStates[oblastName]);
+            if (oblastInfo.cls) {
+              info = oblastInfo;
+            }
+          }
+
+          ttTitle.textContent = provName;
+          ttStatus.textContent = info.statusText;
+          ttThreats.textContent = info.threatsText;
+          ttThreats.style.display = info.threatsText ? "block" : "none";
+
+          tooltip.style.display = "block";
+          const pad = 12;
+          let left = e.clientX + pad;
+          let top = e.clientY + pad;
+          if (left + tooltip.offsetWidth > window.innerWidth) {
+            left = e.clientX - tooltip.offsetWidth - pad;
+          }
+          if (top + tooltip.offsetHeight > window.innerHeight) {
+            top = e.clientY - tooltip.offsetHeight - pad;
+          }
+          tooltip.style.left = `${left}px`;
+          tooltip.style.top = `${top}px`;
+        });
+
+        container.addEventListener("mouseleave", () => {
+          tooltip.style.display = "none";
+        });
+      }
+
+      function startPolling() {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(() => {
+          if (!document.hidden) {
+            fetchAndRender();
+          }
+        }, POLL_INTERVAL_MS);
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          fetchAndRender();
+        }
+      });
+
+      initMap();
+    </script>
+  </body>
+</html>

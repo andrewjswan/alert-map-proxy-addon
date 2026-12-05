@@ -1,6 +1,6 @@
 ---
 name: Alert Map Proxy
-version: 2026.11.1
+version: 2026.12.5
 slug: alert-map-proxy
 description: Alert Map Proxy Server
 url: https://github.com/andrewjswan/alert-map-proxy-addon/
@@ -40,9 +40,11 @@ watchdog: "tcp://[HOST]:[PORT:5550]/ping"
 
 options:
   provider: NEPTUN
+  default_view: JSON
 
 schema:
   provider: list(JAAM|NEPTUN|REST)
+  default_view: list(JSON|MAP)?
   alert_url: str?
   use_aggregation: bool?
   log_level: list(DEBUG|INFO|WARNING|ERROR|CRITICAL)?

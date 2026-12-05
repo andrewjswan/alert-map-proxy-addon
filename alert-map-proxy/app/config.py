@@ -122,7 +122,13 @@ state_cache = {
 cache_ready_event = threading.Event()
 
 # --- CONFIGURATION FILE PATH CONSTANT ---
-YAML_CONFIG_PATH = "/config/addons_config/alert_map_proxy/map.yaml"
+YAML_CONFIG_PATH = "/config/addons_config/alert_map_proxy/"
+YAML_MAP_FILE = "map.yaml"
+YAML_MAP_PICTURE = "ukraine.svg"
+YAML_MAP_COLORS = "colors.css"
+
+# --- WEB UI / DEFAULT VIEW CONFIGURATION ---
+ENV_DEFAULT_VIEW = os.getenv("PROXY_DEFAULT_VIEW", "JSON").upper()
 
 # --- LOGGING CONFIGURATION ---
 ENV_LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
