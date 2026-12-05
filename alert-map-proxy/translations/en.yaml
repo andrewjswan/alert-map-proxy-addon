@@ -3,6 +3,10 @@ configuration:
     name: Provider
     description: Data Provider
 
+  default_view:
+    name: Default View
+    description: Default View (JSON or MAP)
+
   use_aggregation:
     name: Aggregation
     description: Scan across all IDs in the province block

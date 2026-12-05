@@ -332,7 +332,7 @@
 
       async function fetchAndRender() {
         try {
-          const res = await fetch("./");
+          const res = await fetch("./states");
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const payload = await res.json();
           const states = payload.states || {};
@@ -373,7 +373,7 @@
             minute: "2-digit",
             second: "2-digit",
           });
-          setConnectionStatus("online", `Оновлено ${nowStr}`);
+          setConnectionStatus("online", `${nowStr}`);
         } catch (err) {
           setConnectionStatus("error", "Немає зв'язку з сервером");
         }

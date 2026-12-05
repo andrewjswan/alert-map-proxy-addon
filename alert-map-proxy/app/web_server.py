@@ -28,17 +28,31 @@ def _wait_for_cache() -> str or None:
     return None
 
 
-@route("/")
-def http_get_map_state() -> object:
-    """Return the complete cached state tree as JSON."""
+def _render_full_state_json() -> object:
+    """Serialize and return the complete cached state tree as JSON."""
     response.content_type = "application/json; charset=UTF-8"
 
     # Block and wait until the cache is fully ready
-    timeout_response = _wait_for_cache()
-    if timeout_response:
-        return timeout_response
+    error = _wait_for_cache()
+    if error:
+        return error
 
+    # Serialize the global in-memory state cache directly
     return json.dumps(config.state_cache, ensure_ascii=False)
+
+
+@route("/")
+def http_get_root() -> object:
+    """Serve either the interactive map UI or full state JSON based on DEFAULT_VIEW config."""
+    if config.ENV_DEFAULT_VIEW == "MAP":
+        return http_get_alert_map_ui()
+    return _render_full_state_json()
+
+
+@route("/states")
+def http_get_map_state() -> object:
+    """Return the complete cached state tree as JSON."""
+    return _render_full_state_json()
 
 
 @route("/status/<region_id:int>")

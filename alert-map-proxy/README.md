@@ -31,7 +31,8 @@ The proxy server behavior can be adjusted using standard environment variables o
 
 | Variable / Parameter | Type   | Required | Description                                                                       |
 | :------------------- | :----- | :------- | :-------------------------------------------------------------------------------- |
-| `provider`           | `list` | **Yes**  | Data provider (`JAAM`, `NEPTUN`, `REST`).                                         |
+| `provider`           | `list` | **Yes**  | Data provider (`JAAM`, `NEPTUN`, `REST`). Defaults to `NEPTUN`.                   |
+| `default_view`       | `list` | No       | Default content served at root `GET /` (`JSON` or `MAP`). Defaults to `JSON`.     |
 | `alert_url`          | `str`  | No       | Alternative endpoint for streaming data.                                          |
 | `use_aggregation`    | `bool` | No       | Enables regional bottom-up data cascading. Defaults to `True`.                    |
 | `log_level`          | `list` | No       | Active logging filtering layer (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). |
@@ -49,8 +50,8 @@ Once running, the server provides web links (endpoints) that you can easily plug
 
 ### 1. Complete System View
 
-- **Link:** `GET /`
-- **What it does:** Provides a full overview of the current status for all cities and regions.
+- **Link:** `GET /states` (or `GET /` when `default_view` is set to `JSON`)
+- **What it does:** Provides a full JSON overview of the current status for all cities and regions.
 
 ### 2. Simple Numeric Status Tracker
 

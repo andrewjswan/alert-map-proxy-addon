@@ -1,8 +1,14 @@
 # Changelog
 
+## 2026.12.5 - 2026-12-05
+
+- Add custom `ukraine.svg` and `colors.css` override support from `/config`
+- Add `default_view` configuration option (`JSON` or `MAP`) to control root `/` behavior
+- Add dedicated `/states` endpoint for full JSON state output
+
 ## 2026.12.1 - 2026-12-01
 
-- Add embeddable interactive SVG alert map endpoint (/map)
+- Add embeddable interactive SVG alert map endpoint (`/map`)
 
 ## 2026.11.1 - 2026-11-23
 
