@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.7 - 2026-12-07
+
+- Add static PNG alert map endpoint (`GET /map.png`) powered by `resvg_py` with in-memory caching
+
 ## 2026.12.5 - 2026-12-05
 
 - Add custom `ukraine.svg` and `colors.css` override support from `/config`

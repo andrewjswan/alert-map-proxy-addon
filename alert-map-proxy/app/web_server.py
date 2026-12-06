@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 import config
+import map_renderer
 import yaml
 from bottle import request, response, route, run, static_file, sys
 
@@ -390,6 +391,39 @@ def http_get_alert_map_ui() -> object:
     mapping_json = json.dumps(config.EXTENDED_MAPPING_MATRIX, ensure_ascii=False)
     # Inject mapping matrix directly into the HTML template
     return html_content.replace("__MAPPING_MATRIX__", mapping_json).replace("__MAP_SVG_FILE__", config.YAML_MAP_PICTURE)
+
+
+@route("/map.png")
+def http_get_alert_map_png() -> object:
+    """Render and return the current alert map as a PNG image."""
+    timeout_response = _wait_for_cache()
+    if timeout_response:
+        return timeout_response
+
+    raw_timeout = request.query.get("timeout", "15").strip()
+    timeout_min = int(raw_timeout) if raw_timeout.isdigit() else 15
+
+    raw_width = request.query.get("width", "1000").strip()
+    width = max(200, min(4000, int(raw_width))) if raw_width.isdigit() else 1000
+
+    raw_bg = request.query.get("bg", "").strip()
+    bg_override = raw_bg if raw_bg else None
+
+    try:
+        png_bytes = map_renderer.render_map_png(
+            timeout_min=timeout_min,
+            width=width,
+            bg_override=bg_override,
+        )
+    except Exception as exc:
+        LOGGER.exception("Failed to render alert map PNG: %s", exc)
+        response.status = 500
+        response.content_type = "application/json; charset=UTF-8"
+        return json.dumps({"error": "Failed to render map PNG"}, ensure_ascii=False)
+
+    response.content_type = "image/png"
+    response.set_header("Cache-Control", "no-cache, max-age=0")
+    return png_bytes
 
 
 @route("/static/<filename:path>")

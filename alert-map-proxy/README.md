@@ -172,7 +172,6 @@ Depending on whether the `timeout` parameter is active or omitted, the endpoint 
 #### Customizing City-to-Oblast Links in `ukraine.svg`
 
 Each polygon `<g class="raion">` in `ukraine.svg` uses two attributes to control how alerts are inherited:
-
 - `data-id`: Unique region or city ID matching the backend state matrix (e.g., `31` for Kyiv city, `155` for Dnipro city).
 - `data-oblast`: Parent oblast ID from which the region inherits an active alert if its own status is inactive.
 
@@ -181,7 +180,19 @@ By default, **Kyiv (`data-id="31"`)** is detached from Kyiv Oblast (`data-oblast
 - **To detach a city/raion from its oblast** (so it only lights up on its own alerts): change its `data-oblast` attribute to match its own `data-id` (or remove `data-oblast`).
 - **To link a city/raion to its oblast** (so it inherits oblast-wide alerts when idle): set its `data-oblast` to the parent oblast's `data-id`.
 
-### 9. Proxy Connection Pulse & Watchdog Health
+### 9. Static PNG Alert Map Image
+
+- **Link:** `GET /map.png` or `GET /map.png?width=1600&timeout=5&bg=transparent`
+- **Custom Overrides (Optional):** Automatically uses custom `ukraine.svg` and `colors.css` files from `/config/addons_config/alert_map_proxy/` if present.
+- **What it does:** Renders the current alert map state into a lightweight, text-free `image/png` snapshot using `resvg_py` with in-memory caching. Ideal for Telegram/Home Assistant mobile notifications, e-ink displays, or standard Lovelace `Picture` cards.
+- **Optional Query Parameters:**
+  - `width`: Output image width in pixels (`200` to `4000`, default: `1000`; height scales proportionally).
+  - `timeout`: Sliding threat freshness window in minutes (default: `15`; set to `0` to display siren statuses only).
+  - `bg`: Custom CSS background color (e.g., `transparent` for an alpha-channel PNG).
+
+**Sample Request:** `GET /map.png?width=1000&timeout=5&bg=transparent`
+
+### 10. Proxy Connection Pulse & Watchdog Health
 
 - **Link:** `GET /health`
 - **What it does:** Returns the operational health status of the connection pipeline between your proxy server and the remote telemetry provider. It exposes a reactive connection pulse, allowing Home Assistant to monitor connection quality and alert you instantly if the data stream drops.
