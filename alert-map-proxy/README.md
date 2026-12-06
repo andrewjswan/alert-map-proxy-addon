@@ -172,6 +172,7 @@ Depending on whether the `timeout` parameter is active or omitted, the endpoint 
 #### Customizing City-to-Oblast Links in `ukraine.svg`
 
 Each polygon `<g class="raion">` in `ukraine.svg` uses two attributes to control how alerts are inherited:
+
 - `data-id`: Unique region or city ID matching the backend state matrix (e.g., `31` for Kyiv city, `155` for Dnipro city).
 - `data-oblast`: Parent oblast ID from which the region inherits an active alert if its own status is inactive.
 
