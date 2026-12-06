@@ -1,4 +1,6 @@
 bottle
+defusedxml
 paste
 pyyaml
+resvg_py
 websockets
