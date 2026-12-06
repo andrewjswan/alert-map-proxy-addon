@@ -407,7 +407,7 @@ def http_get_alert_map_png() -> object:
     width = max(200, min(4000, int(raw_width))) if raw_width.isdigit() else 1000
 
     raw_bg = request.query.get("bg", "").strip()
-    bg_override = raw_bg if raw_bg else None
+    bg_override = raw_bg or None
 
     try:
         png_bytes = map_renderer.render_map_png(
@@ -415,8 +415,8 @@ def http_get_alert_map_png() -> object:
             width=width,
             bg_override=bg_override,
         )
-    except Exception as exc:
-        LOGGER.exception("Failed to render alert map PNG: %s", exc)
+    except Exception:
+        LOGGER.exception("Failed to render alert map PNG")
         response.status = 500
         response.content_type = "application/json; charset=UTF-8"
         return json.dumps({"error": "Failed to render map PNG"}, ensure_ascii=False)

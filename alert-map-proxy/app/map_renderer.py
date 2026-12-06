@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 import config
+import defusedxml.ElementTree as SafeET
 import resvg_py
 
 LOGGER = logging.getLogger(__name__)
@@ -26,8 +27,18 @@ DEFAULT_COLORS = {
     "threat-explosion": "#ff1e1e",
 }
 
+# Threat priority order mapped to CSS color variable names
+THREAT_COLOR_PRIORITY: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("explosions",), "threat-explosion"),
+    (("ballistic",), "threat-ballistic"),
+    (("missiles",), "threat-missile"),
+    (("kabs",), "threat-kab"),
+    (("drones", "recon"), "threat-uav"),
+)
+
 CSS_VAR_PATTERN = re.compile(r"--([a-zA-Z0-9_-]+)\s*:\s*([^;]+);")
-SVG_NS = "http://w3.org"
+SVG_NS = "http://www.w3.org/2000/svg"
+VIEWBOX_PARTS_COUNT = 4
 ET.register_namespace("", SVG_NS)
 
 # In-memory cache: (state_updated, svg_mtime, css_mtime, timeout_min, width, bg) -> png_bytes
@@ -75,6 +86,22 @@ def _build_reverse_mapping() -> tuple[dict[str, str], dict[str, str]]:
     return id_to_province, primary_id_to_province
 
 
+def _is_threat_fresh(threats: dict, timeout_min: int, now_dt: datetime) -> bool:
+    """Check whether tactical threats timestamp is within the allowed timeout window."""
+    updated_raw = threats.get("updated")
+    if timeout_min <= 0 or not isinstance(updated_raw, str):
+        return False
+
+    try:
+        updated_dt = datetime.fromisoformat(updated_raw)
+    except ValueError:
+        return False
+
+    if updated_dt.tzinfo is None:
+        updated_dt = updated_dt.replace(tzinfo=config.CURRENT_TZ)
+    return (now_dt - updated_dt).total_seconds() / 60.0 <= timeout_min
+
+
 def _resolve_region_color(
     region_data: dict | None,
     colors: dict[str, str],
@@ -85,40 +112,60 @@ def _resolve_region_color(
     if not region_data:
         return None
 
-    alerts = region_data.get("alerts") or {}
     threats = region_data.get("threats") or {}
-    is_enabled = bool(alerts.get("enabled"))
-    is_yellow = bool(alerts.get("yellow"))
+    if _is_threat_fresh(threats, timeout_min, now_dt):
+        for threat_keys, color_key in THREAT_COLOR_PRIORITY:
+            if any(threats.get(key) for key in threat_keys):
+                return colors[color_key]
 
-    threats_fresh = False
-    updated_raw = threats.get("updated")
-    if timeout_min > 0 and isinstance(updated_raw, str):
-        try:
-            updated_dt = datetime.fromisoformat(updated_raw)
-            if updated_dt.tzinfo is None:
-                updated_dt = updated_dt.replace(tzinfo=config.CURRENT_TZ)
-            age_min = (now_dt - updated_dt).total_seconds() / 60.0
-            if age_min <= timeout_min:
-                threats_fresh = True
-        except ValueError:
-            pass
-
-    if threats_fresh:
-        if threats.get("explosions"):
-            return colors["threat-explosion"]
-        if threats.get("ballistic"):
-            return colors["threat-ballistic"]
-        if threats.get("missiles"):
-            return colors["threat-missile"]
-        if threats.get("kabs"):
-            return colors["threat-kab"]
-        if threats.get("drones") or threats.get("recon"):
-            return colors["threat-uav"]
-
-    if is_enabled:
-        return colors["alert-yellow"] if is_yellow else colors["alert-red"]
+    alerts = region_data.get("alerts") or {}
+    if alerts.get("enabled"):
+        return colors["alert-yellow"] if alerts.get("yellow") else colors["alert-red"]
 
     return None
+
+
+def _style_raion_group(
+    elem: ET.Element,
+    province_colors: dict[str, str | None],
+    id_to_province: dict[str, str],
+    primary_id_to_province: dict[str, str],
+    colors: dict[str, str],
+) -> None:
+    """Apply fill and border attributes to all paths inside a raion <g> element."""
+    r_id = elem.attrib.get("data-id", "")
+    o_id = elem.attrib.get("data-oblast", "")
+
+    # 1. Inherit parent oblast color if active
+    fill_color: str | None = None
+    if o_id and o_id in id_to_province:
+        fill_color = province_colors.get(id_to_province[o_id])
+
+    # 2. Override with primary raion/city color if active (or if oblast is inactive)
+    if r_id and r_id in primary_id_to_province:
+        specific_color = province_colors.get(primary_id_to_province[r_id])
+        if specific_color or not fill_color:
+            fill_color = specific_color
+
+    final_fill = fill_color or colors["region-default"]
+    region_stroke = colors["region-border"]
+
+    for child in elem:
+        if child.tag.split("}")[-1] == "path":
+            child.attrib["fill"] = final_fill
+            child.attrib["stroke"] = region_stroke
+            child.attrib["stroke-width"] = "0.22"
+            child.attrib["stroke-linejoin"] = "round"
+
+
+def _style_oblast_group(elem: ET.Element, oblast_stroke: str) -> None:
+    """Apply outline border attributes to all paths inside an oblast <g> element."""
+    for child in elem:
+        if child.tag.split("}")[-1] == "path":
+            child.attrib["fill"] = "none"
+            child.attrib["stroke"] = oblast_stroke
+            child.attrib["stroke-width"] = "0.55"
+            child.attrib["stroke-linejoin"] = "round"
 
 
 def _colorize_svg(
@@ -129,12 +176,12 @@ def _colorize_svg(
     bg_override: str | None,
 ) -> str:
     """Apply region fill colors, borders, and background rect to the SVG XML."""
-    root = ET.fromstring(svg_text)
+    root = SafeET.fromstring(svg_text)
 
     # Calculate proportional height from viewBox (default 260x175)
     view_box = root.attrib.get("viewBox", "0 0 260 175").split()
-    vb_width = float(view_box[2]) if len(view_box) == 4 else 260.0
-    vb_height = float(view_box[3]) if len(view_box) == 4 else 175.0
+    vb_width = float(view_box[2]) if len(view_box) == VIEWBOX_PARTS_COUNT else 260.0
+    vb_height = float(view_box[3]) if len(view_box) == VIEWBOX_PARTS_COUNT else 175.0
     height = max(1, round(width * (vb_height / vb_width)))
 
     root.attrib["width"] = str(width)
@@ -159,55 +206,23 @@ def _colorize_svg(
     id_to_province, primary_id_to_province = _build_reverse_mapping()
     now_dt = datetime.now(config.CURRENT_TZ)
 
-    # Precompute active colors per province
-    province_colors: dict[str, str | None] = {}
-    for prov_name, region_data in states.items():
-        province_colors[prov_name] = _resolve_region_color(
-            region_data,
-            colors,
-            timeout_min,
-            now_dt,
-        )
-
-    default_fill = colors["region-default"]
-    region_stroke = colors["region-border"]
+    province_colors = {prov_name: _resolve_region_color(region_data, colors, timeout_min, now_dt) for prov_name, region_data in states.items()}
     oblast_stroke = colors["oblast-border"]
 
-    # Style raions and resolve oblast -> raion color inheritance
     for elem in root.iter():
-        tag = elem.tag.split("}")[-1]
+        if elem.tag.split("}")[-1] != "g":
+            continue
         elem_classes = elem.attrib.get("class", "").split()
-
-        if tag == "g" and "raion" in elem_classes:
-            r_id = elem.attrib.get("data-id", "")
-            o_id = elem.attrib.get("data-oblast", "")
-
-            # 1. Inherit parent oblast color if active
-            fill_color: str | None = None
-            if o_id and o_id in id_to_province:
-                fill_color = province_colors.get(id_to_province[o_id])
-
-            # 2. Override with primary raion/city color if active (or if oblast is inactive)
-            if r_id and r_id in primary_id_to_province:
-                specific_color = province_colors.get(primary_id_to_province[r_id])
-                if specific_color or not fill_color:
-                    fill_color = specific_color
-
-            final_fill = fill_color or default_fill
-            for child in elem:
-                if child.tag.split("}")[-1] == "path":
-                    child.attrib["fill"] = final_fill
-                    child.attrib["stroke"] = region_stroke
-                    child.attrib["stroke-width"] = "0.22"
-                    child.attrib["stroke-linejoin"] = "round"
-
-        elif tag == "g" and "oblast" in elem_classes:
-            for child in elem:
-                if child.tag.split("}")[-1] == "path":
-                    child.attrib["fill"] = "none"
-                    child.attrib["stroke"] = oblast_stroke
-                    child.attrib["stroke-width"] = "0.55"
-                    child.attrib["stroke-linejoin"] = "round"
+        if "raion" in elem_classes:
+            _style_raion_group(
+                elem,
+                province_colors,
+                id_to_province,
+                primary_id_to_province,
+                colors,
+            )
+        elif "oblast" in elem_classes:
+            _style_oblast_group(elem, oblast_stroke)
 
     return ET.tostring(root, encoding="unicode")
 

@@ -1,4 +1,5 @@
 bottle
+defusedxml
 paste
 pyyaml
 resvg_py
